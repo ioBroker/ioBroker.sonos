@@ -576,7 +576,11 @@ export function isStreamUri(uri: string): boolean {
     );
 }
 
-/** URIs that the player resolves itself (radio, SMAPI containers) — use setAVTransport, not the queue. */
+/**
+ * URIs that the player resolves itself (streams, radio, TV, line-in) — use setAVTransport, not the queue.
+ * Music service containers (`x-rincon-cpcontainer:`, playlists and albums) are rejected by SetAVTransportURI
+ * and have to go through the queue (AddURIToQueue).
+ */
 export function isDirectPlayUri(uri: string): boolean {
-    return isStreamUri(uri) || /^x-rincon-cpcontainer:/i.test(uri);
+    return isStreamUri(uri);
 }

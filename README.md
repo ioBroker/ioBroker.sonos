@@ -488,6 +488,7 @@ adapter to get a working state back.
 ## Changelog
 ### **WORK IN PROGRESS**
 * (@GermanBluefox) Added the state `unreach` (role `indicator.maintenance.unreach`), the inverse of `alive`: the type-detector reads `unreach` for every device type and has deprecated `indicator.reachable`, which it still reads only for media players. `alive` stays as it is
+* (@GermanBluefox) Fixed Spotify playlists and albums from `media_browse` failing with HTTP 500: they are played via the queue now and use the account serial that the speakers report (#458)
 
 ### 4.8.1 (2026-11-23)
 * (@GermanBluefox) Added the standard commands of the shared catalog: media.getPlayers, media.getMedia, media.play, speech.playSound

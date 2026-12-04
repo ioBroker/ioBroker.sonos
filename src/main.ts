@@ -1550,6 +1550,9 @@ class Sonos extends utils.Adapter {
         // - Tracks w/o Album name keeps album name from previous track or some random album.
         //   Don't know if this is already wrong from SONOS API.
 
+        this.backend?.music.learnSerial(player.transportUri);
+        this.backend?.music.learnSerial(sonosState.currentTrack?.uri || '');
+
         const meta = typeof player.transportUriMetadata === 'string' ? player.transportUriMetadata : '';
         let playing = this.playbackDisplay(sonosState, meta);
         if (isTvStreamUri(sonosState.currentTrack.uri)) {
@@ -1834,6 +1837,8 @@ class Sonos extends utils.Adapter {
             uri: sonosState.currentTrack.uri || '',
             ts: Date.now(),
         };
+
+        [entry, ...list].forEach(item => this.backend?.music.learnSerial(item.uri || ''));
 
         list = [entry, ...list.filter(item => `${item.title}|${item.artist}|${item.album}` !== key)].slice(
             0,
@@ -2391,6 +2396,9 @@ class Sonos extends utils.Adapter {
             return;
         }
 
+        // URIs browsed before the account serial was known still carry sn=0
+        uri = this.backend?.music.withKnownSerial(uri) || uri;
+
         if (isDirectPlayUri(uri)) {
             await this.startAvTransport(player, uri, metadata);
             return;
@@ -2693,6 +2701,7 @@ class Sonos extends utils.Adapter {
         }
 
         const favorites = await this.backend.getFavorites();
+        favorites.forEach(fav => this.backend?.music.learnSerial(fav.uri || ''));
 
         // Go through all players
         for (const player of this.backend.devices) {
@@ -3123,6 +3132,7 @@ class Sonos extends utils.Adapter {
         _html.push('<table class="sonosQueueTable">');
 
         for (let q = 0; q < queue.length; q++) {
+            this.backend?.music.learnSerial(queue[q].uri || '');
             _text.push(`${queue[q].artist} - ${queue[q].title}`);
             _array.push({
                 artist: queue[q].artist,

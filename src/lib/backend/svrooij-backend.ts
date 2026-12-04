@@ -777,6 +777,8 @@ export class SvrooijBackend implements SonosBackend {
             browse: (name, objectId, german) => this.smapi.browse(anyBaseUrl(), name, objectId, german),
             search: (name, term, german) => this.smapi.search(anyBaseUrl(), name, term, german),
             completeLogin: name => this.smapi.completeLogin(anyBaseUrl(), name),
+            learnSerial: uri => this.smapi.learnSerialFromUri(uri),
+            withKnownSerial: uri => this.smapi.withKnownSerial(uri),
         };
         this.alarms = createAlarmClock(anyBaseUrl);
     }

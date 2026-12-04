@@ -41,6 +41,10 @@ export interface MusicServiceAccess {
     search(serviceName: string, term: string, german: boolean): Promise<SmapiResult>;
     /** Finish an account link the user started in the browser; true when a token was stored */
     completeLogin(serviceName: string): Promise<boolean>;
+    /** Learn the account serial (`sn=`) from a URI the speakers report; a known serial is kept */
+    learnSerial(uri: string): void;
+    /** Replace the placeholder `sn=0` of a URI with the known account serial */
+    withKnownSerial(uri: string): string;
 }
 
 /**
