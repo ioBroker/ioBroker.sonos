@@ -478,6 +478,9 @@ adapter to get a working state back.
 	### **WORK IN PROGRESS**
 -->
 ## Changelog
+### **WORK IN PROGRESS**
+* (@GermanBluefox) Spotify playlists and albums from media_browse are played via the queue and use the account serial reported by the speakers (#458)
+
 ### 4.8.1 (2026-11-23)
 * (@GermanBluefox) Updated `@iobroker/testing` to 6.3.3: the integration tests stop the adapter again with js-controller 8.0.0-alpha.23 and newer, which blocked the release of 4.8.0
 

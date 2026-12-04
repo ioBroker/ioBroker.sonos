@@ -443,6 +443,20 @@ function playTarget(
     };
 }
 
+/**
+ * Service id and account serial of a music service URI, e.g. `x-sonos-spotify:…?sid=9&flags=8232&sn=2`.
+ * Undefined when the URI carries no serial or only the placeholder `sn=0`.
+ */
+export function parseServiceSerial(uri: string | undefined): { sid: string; sn: string } | undefined {
+    const query = String(uri || '').split('?')[1] || '';
+    const sid = query.match(/(?:^|&(?:amp;)?)sid=(\d+)/)?.[1];
+    const sn = query.match(/(?:^|&(?:amp;)?)sn=(\d+)/)?.[1];
+    if (!sid || !sn || sn === '0') {
+        return undefined;
+    }
+    return { sid, sn };
+}
+
 function toBrowseItem(service: MusicServiceInfo, item: SmapiEntry, sn: string): MediaBrowseItem | undefined {
     if (item.itemType.toLowerCase() === 'search') {
         return undefined;
@@ -471,6 +485,7 @@ export class SmapiHub {
     private householdId?: string;
     private tokens = new Map<string, SmapiToken>();
     private serials = new Map<string, string>();
+    private warnedSerial = new Set<string>();
     private pendingLink = new Map<string, string>();
     private accountsFetched = 0;
 
@@ -822,12 +837,56 @@ export class SmapiHub {
     /** Account serial (sn=) for SMAPI playback URIs, if the speaker still exposes it. */
     async accountSerial(baseUrl: string, serviceId: number): Promise<string> {
         await this.importSpeakerAccounts(baseUrl);
-        const key = String(serviceId);
-        return this.tokens.get(key)?.sn || this.serials.get(key) || '0';
+        const name = this.services?.find(item => item.id === serviceId)?.name || String(serviceId);
+        return this.serialFor(String(serviceId), name);
+    }
+
+    /** A token serial of `0` is a placeholder and must not hide a serial learned elsewhere. */
+    private knownSerial(key: string): string | undefined {
+        const tokenSn = this.tokens.get(key)?.sn;
+        if (tokenSn && tokenSn !== '0') {
+            return tokenSn;
+        }
+        return this.serials.get(key);
+    }
+
+    private serialFor(key: string, name: string): string {
+        const sn = this.knownSerial(key);
+        if (sn) {
+            return sn;
+        }
+        if (!this.warnedSerial.has(key)) {
+            this.warnedSerial.add(key);
+            this.log.warn(`SMAPI: no account serial known for ${name}, using sn=0; playback may fail`);
+        }
+        return '0';
     }
 
     private sn(service: MusicServiceInfo): string {
-        return this.tokens.get(this.tokenKey(service))?.sn || this.serials.get(this.tokenKey(service)) || '0';
+        return this.serialFor(this.tokenKey(service), service.name);
+    }
+
+    /**
+     * Learn the account serial from a URI the speakers report (transport, queue, favorites, recent tracks).
+     * A serial that is already known (e.g. from /status/accounts) is kept.
+     */
+    learnSerialFromUri(uri: string): void {
+        const parsed = parseServiceSerial(uri);
+        if (!parsed || this.knownSerial(parsed.sid)) {
+            return;
+        }
+        this.serials.set(parsed.sid, parsed.sn);
+        this.log.debug(`SMAPI: learned account serial sn=${parsed.sn} for service ${parsed.sid}`);
+    }
+
+    /** Replace the placeholder `sn=0` of a URI with the known account serial of its service */
+    withKnownSerial(uri: string): string {
+        const sid = uri.split('?')[1]?.match(/(?:^|&(?:amp;)?)sid=(\d+)/)?.[1];
+        const sn = sid ? this.knownSerial(sid) : undefined;
+        if (!sn) {
+            return uri;
+        }
+        return uri.replace(/([?&](?:amp;)?sn=)0(?=&|$)/, `$1${sn}`);
     }
 
     private entriesToItems(service: MusicServiceInfo, xml: string): MediaBrowseItem[] {

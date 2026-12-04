@@ -23,7 +23,7 @@ const {
     tvStreamUri,
 } = require('../build/lib/content-directory');
 
-const { encodeSmapiId, parseSmapiId } = require('../build/lib/smapi');
+const { encodeSmapiId, parseServiceSerial, parseSmapiId } = require('../build/lib/smapi');
 
 const LABELS = {
     radio: 'TuneIn Radio',
@@ -56,9 +56,33 @@ describe('content-directory: URI helpers', () => {
 
     it('routes streams past the queue', () => {
         expect(isStreamUri('x-sonosapi-stream:s25111?sid=254')).to.be.true;
-        expect(isDirectPlayUri('x-rincon-cpcontainer:1006206ccatalog')).to.be.true;
+        expect(isDirectPlayUri('x-sonosapi-radio:spotify%3aartistRadio%3aX?sid=9&flags=8300&sn=2')).to.be.true;
+        expect(isDirectPlayUri('x-sonosapi-stream:s25111?sid=254')).to.be.true;
+        expect(isDirectPlayUri('x-rincon-mp3radio://example.com/live.mp3')).to.be.true;
+        expect(isDirectPlayUri(tvStreamUri(UUID))).to.be.true;
+        expect(isDirectPlayUri('x-rincon-stream:RINCON_1')).to.be.true;
         // a plain library track has to go through the queue
         expect(isDirectPlayUri('x-file-cifs://nas/music/track.mp3')).to.be.false;
+    });
+
+    it('routes music service containers through the queue', () => {
+        const playlist = 'x-rincon-cpcontainer:1006206cspotify%3aplaylist%3aX?sid=9&flags=8300&sn=2';
+        expect(isDirectPlayUri(playlist)).to.be.false;
+    });
+});
+
+describe('smapi: account serial', () => {
+    it('reads sid and sn from a speaker URI', () => {
+        expect(parseServiceSerial('x-sonos-spotify:spotify%3atrack%3aX?sid=9&flags=8232&sn=2')).to.deep.equal({
+            sid: '9',
+            sn: '2',
+        });
+    });
+
+    it('ignores the placeholder sn=0 and URIs without a serial', () => {
+        expect(parseServiceSerial('x-sonos-spotify:spotify%3atrack%3aX?sid=9&flags=8232&sn=0')).to.be.undefined;
+        expect(parseServiceSerial('x-sonosapi-stream:s25111?sid=254')).to.be.undefined;
+        expect(parseServiceSerial('')).to.be.undefined;
     });
 });
 
