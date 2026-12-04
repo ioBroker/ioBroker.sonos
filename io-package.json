@@ -4,30 +4,17 @@
     "version": "4.8.1",
     "news": {
       "4.8.1": {
-        "en": "Updated `@iobroker/testing` to 6.3.3: the integration tests stop the adapter again with js-controller 8.0.0-alpha.23 and newer, which blocked the release of 4.8.0",
-        "de": "`@iobroker /testing` auf 6.3.3 aktualisiert: Die Integrationstests stoppen den Adapter wieder mit js-controller 8.0.0-alpha.23 und neuer, was 4.8.0 blockierte",
-        "ru": "Обновлено «@iobroker /testing» до 6.3.3: интеграционные тесты снова останавливают адаптер с помощью js-controller 8.0.0-alpha.23 и новее, что заблокировало выпуск 4.8.0",
-        "pt": "Atualizado `@iobroker /testing` para 6.3.3: os testes de integração interrompem o adaptador com o js-controller 8.0.0-alpha.23 e posterior, o que bloqueou o 4.8.0",
-        "nl": "`@iobroker /testing` bijgewerkt naar 6.3.3: de integratietests stoppen de adapter opnieuw met js-controller 8.0.0-alpha.23 en nieuwer, waardoor de release van 4.8.0 werd geblokkeerd",
-        "fr": "Mise à jour de @iobroker /testing vers la version 6.3.3 : les tests d'intégration arrêtent à nouveau l'adaptateur avec js-controller 8.0.0-alpha.23 et versions ultérieures",
-        "it": "Aggiornato @iobroker /testing alla 6.3.3: i test di integrazione bloccano nuovamente l'adattatore con js-controller 8.0.0-alpha.23 e successivi, 4.8.0",
-        "es": "Se actualizó `@iobroker /testing` a 6.3.3: las pruebas de integración detienen el adaptador de nuevo con js-controller 8.0.0-alpha.23 y posterior, que bloqueó la versión 4.8.0",
-        "pl": "Zaktualizowano `@iobroker /testing „do 6.3.3: testy integracyjne ponownie zatrzymują adapter za pomocą js-controller 8.0.0-alpha.23 i nowszych, co zablokowało wydanie wersji 4.8.0",
-        "uk": "Оновлено `@iobroker /testing` до 6.3.3: тести інтеграції знову зупиняють адаптер за допомогою js-контролера 8.0.0-alpha.23 і новіших, що заблокувало випуск 4.8.0",
-        "zh-cn": "将 @iobroker /testing 更新到 6.3.3：集成测试使用 js-controller 8.0.0-alpha.23 及更高版本再次停止适配器，这阻止了 4.8.0 的发布"
-      },
-      "4.8.0": {
-        "en": "Added the standard commands of the shared catalog: media.getPlayers, media.getMedia, media.play, speech.playSound",
-        "de": "Standardbefehle des Shared Catalog hinzugefügt: media.getPlayers, media.getMedia, media.play, speech.playSound",
-        "ru": "Добавлены стандартные команды общего каталога: Media.GetPlayers, Media.GetMedia, media.play, Speech.PlaySound",
-        "pt": "Foram adicionados os comandos padrão do catálogo compartilhado: media.getPlayers, media.play, speech.playSound",
-        "nl": "De standaardopdrachten van de gedeelde catalogus toegevoegd: Media.getPlayers, Media.getMedia, media.play, Speech.playSound",
-        "fr": "Ajout des commandes standard du catalogue partagé : Media.GetPlayers, Media.GetMedia, media.play, Speech.PlaySound",
-        "it": "Aggiunti i comandi standard del catalogo condiviso: Media.getPlayers, Media.getMedia, media.play",
-        "es": "Añadió los comandos estándar del catálogo compartido: Media.GetPlayers, Media.GetMedia, media.play, Speech.PlaySound",
-        "pl": "Dodano standardowe polecenia udostępnionego katalogu: media.getPlayers, media.getMedia, media.play, Speech.playSound",
-        "uk": "Додані стандартні команди спільного каталогу: Media.getPlayers, Media.getMedia, media.play, Speech.PlaySound",
-        "zh-cn": "添加了共享目录的标准命令：Media.getPlayers、Media.getMedia、media.play、Speech.Playsound"
+        "en": "Added the standard commands of the shared catalog: media.getPlayers, media.getMedia, media.play, speech.playSound\nUpdated `@iobroker/testing` to 6.3.3: the integration tests stop the adapter again with js-controller 8.0.0-alpha.23 and newer, which blocked the release of 4.8.0",
+        "de": "Standardbefehle des Shared Catalog hinzugefügt: media.getPlayers, media.getMedia, media.play, speech.playSound\n`@iobroker /testing` auf 6.3.3 aktualisiert: Die Integrationstests stoppen den Adapter wieder mit js-controller 8.0.0-alpha.23 und neuer, was 4.8.0 blockierte",
+        "ru": "Добавлены стандартные команды общего каталога: Media.GetPlayers, Media.GetMedia, media.play, Speech.PlaySound\nОбновлено «@iobroker /testing» до 6.3.3: интеграционные тесты снова останавливают адаптер с помощью js-controller 8.0.0-alpha.23 и новее, что заблокировало выпуск 4.8.0",
+        "pt": "Foram adicionados os comandos padrão do catálogo compartilhado: media.getPlayers, media.play, speech.playSound\nAtualizado `@iobroker /testing` para 6.3.3: os testes de integração interrompem o adaptador com o js-controller 8.0.0-alpha.23 e posterior, o que bloqueou o 4.8.0",
+        "nl": "De standaardopdrachten van de gedeelde catalogus toegevoegd: Media.getPlayers, Media.getMedia, media.play, Speech.playSound\n`@iobroker /testing` bijgewerkt naar 6.3.3: de integratietests stoppen de adapter opnieuw met js-controller 8.0.0-alpha.23 en nieuwer, waardoor de release van 4.8.0 werd geblokkeerd",
+        "fr": "Ajout des commandes standard du catalogue partagé : Media.GetPlayers, Media.GetMedia, media.play, Speech.PlaySound\nMise à jour de @iobroker /testing vers la version 6.3.3 : les tests d'intégration arrêtent à nouveau l'adaptateur avec js-controller 8.0.0-alpha.23 et versions ultérieures",
+        "it": "Aggiunti i comandi standard del catalogo condiviso: Media.getPlayers, Media.getMedia, media.play\nAggiornato @iobroker /testing alla 6.3.3: i test di integrazione bloccano nuovamente l'adattatore con js-controller 8.0.0-alpha.23 e successivi, 4.8.0",
+        "es": "Añadió los comandos estándar del catálogo compartido: Media.GetPlayers, Media.GetMedia, media.play, Speech.PlaySound\nSe actualizó `@iobroker /testing` a 6.3.3: las pruebas de integración detienen el adaptador de nuevo con js-controller 8.0.0-alpha.23 y posterior, que bloqueó la versión 4.8.0",
+        "pl": "Dodano standardowe polecenia udostępnionego katalogu: media.getPlayers, media.getMedia, media.play, Speech.playSound\nZaktualizowano `@iobroker /testing „do 6.3.3: testy integracyjne ponownie zatrzymują adapter za pomocą js-controller 8.0.0-alpha.23 i nowszych, co zablokowało wydanie wersji 4.8.0",
+        "uk": "Додані стандартні команди спільного каталогу: Media.getPlayers, Media.getMedia, media.play, Speech.PlaySound\nОновлено `@iobroker /testing` до 6.3.3: тести інтеграції знову зупиняють адаптер за допомогою js-контролера 8.0.0-alpha.23 і новіших, що заблокувало випуск 4.8.0",
+        "zh-cn": "添加了共享目录的标准命令：Media.getPlayers、Media.getMedia、media.play、Speech.Playsound\n将 @iobroker /testing 更新到 6.3.3：集成测试使用 js-controller 8.0.0-alpha.23 及更高版本再次停止适配器，这阻止了 4.8.0 的发布"
       },
       "4.7.0": {
         "en": "Added the short form of the web component manifests (tag, name, icon, size) to `common.webComponents`, so that hosts like Aura can list the components before the adapter is installed; the build writes it with `iob-web-components sync-io-package`\nFixed the adapter stopping with \"XmlError: Attribute value expected\" when a speaker reports `<Cloud queue error>` (a queue of a streaming service started from the SONOS app that cannot be resumed): the value is kept as text and the rest of the event is processed. Reported to the library as [svrooij/node-sonos-ts#235](https://github.com/svrooij/node-sonos-ts/issues/235)\nAdded the message `help`: describes the states, groups, media browsing, announcements, alarms and messages for an AI agent (e.g. ioBroker.pi-agent); an unknown message answers with an error and the list of messages instead of the message itself; declared with `common.supportedMessages.help`",
