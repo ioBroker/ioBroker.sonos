@@ -31,8 +31,8 @@ playlists, music services, announcements and the alarms of the SONOS app.
 
 Speakers: every speaker is a channel ${ns}.root.<channel>; <channel> is its IP address with underscores (e.g.
 192_168_1_50), its name is the one in the settings, usually the room. sendTo ${ns} "sonos:getRooms" answers
-[{value: <channel>, label: <name>}]. The states below are ${ns}.root.<channel>.<state>. alive false = the speaker is
-offline.
+[{value: <channel>, label: <name>}]. The states below are ${ns}.root.<channel>.<state>. alive false (unreach true) =
+the speaker is offline.
 
 Groups: the speakers of a group play the same, one of them is the coordinator. Playback (play, pause, next,
 favorites_set, play_uri, media_play, sleep_timer, ...) written to any member acts on the whole group; volume, muted,

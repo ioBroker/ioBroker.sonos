@@ -391,6 +391,16 @@ export function getChannelStates(): Record<string, StateDefinition> {
             desc: 'If sonos alive or not',
             name: 'Connection status',
         },
+        unreach: {
+            // indicator.maintenance.unreach - the inverse of `alive`. The type-detector reads it for a
+            // media player; it has deprecated `indicator.reachable`, which `alive` keeps for existing scripts
+            type: 'boolean',
+            read: true,
+            write: false,
+            role: 'indicator.maintenance.unreach',
+            desc: 'Speaker is not reachable (the inverse of alive)',
+            name: 'Not reachable',
+        },
         current_elapsed: {
             // media.current.elapsed -  elapsed time in seconds
             def: 0,

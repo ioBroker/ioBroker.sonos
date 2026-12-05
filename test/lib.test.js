@@ -629,6 +629,27 @@ describe('reachability (#252)', () => {
         expect(await isReachable('192.0.2.1', 1400, 300)).to.be.false;
         expect(Date.now() - start).to.be.below(2000);
     });
+
+    it('has unreach for the type-detector next to alive', () => {
+        const { getChannelStates } = require('../build/lib/states');
+        const states = getChannelStates();
+        expect(states.alive.role).to.equal('indicator.reachable');
+        expect(states.unreach).to.include({
+            type: 'boolean',
+            read: true,
+            write: false,
+            role: 'indicator.maintenance.unreach',
+        });
+    });
+
+    it('writes unreach wherever it writes alive', () => {
+        const fs = require('node:fs');
+        const path = require('node:path');
+        const source = fs.readFileSync(path.join(__dirname, '../src/main.ts'), 'utf8');
+        const writes = state => (source.match(new RegExp(`\\.${state}\`, `, 'g')) || []).length;
+        expect(writes('alive')).to.be.greaterThan(0);
+        expect(writes('unreach')).to.equal(writes('alive'));
+    });
 });
 
 describe('cover cache (#222)', () => {

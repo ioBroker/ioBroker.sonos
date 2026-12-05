@@ -245,8 +245,8 @@ function getPlaybackState(playbackState: string): PlaybackState {
 }
 
 class Sonos extends utils.Adapter {
-    /** IDs of all "alive" states, that must be set to false by unload */
-    private readonly aliveIds: string[] = [];
+    /** Channels whose `alive` must be set to false (and `unreach` to true) by unload */
+    private readonly aliveChannels: string[] = [];
     /** Failed reachability checks in a row, keyed by channel */
     private readonly aliveFailures: Record<string, number> = {};
     private aliveCheckRunning = false;
@@ -346,7 +346,10 @@ class Sonos extends utils.Adapter {
     private onUnload(callback: () => void): void {
         this.unloading = true;
         try {
-            this.aliveIds.forEach(id => this.setState(id, false, true));
+            this.aliveChannels.forEach(channel => {
+                void this.setState(`root.${channel}.alive`, false, true);
+                void this.setState(`root.${channel}.unreach`, true, true);
+            });
 
             Object.keys(this.channels).forEach(ip => {
                 if (this.channels[ip]?.elapsedTimer) {
@@ -1216,7 +1219,9 @@ class Sonos extends utils.Adapter {
                 const _obj = await this.getObjectAsync(channelId);
 
                 if (_obj) {
-                    this.channels[(_obj.native.ip as string).replace(/[.\s]+/g, '_')] = {
+                    const sId = (_obj.native.ip as string).replace(/[.\s]+/g, '_');
+                    this.aliveChannels.push(sId);
+                    this.channels[sId] = {
                         uuid: '',
                         player: null,
                         duration: 0,
@@ -1289,8 +1294,8 @@ class Sonos extends utils.Adapter {
                         obj: channel,
                     };
 
-                    await this.setState(`root.${id}.alive`, false, true);
-                    this.aliveIds.push(`root.${id}.alive`);
+                    await this.setAlive(id, false);
+                    this.aliveChannels.push(id);
                 }
             }
 
@@ -1305,7 +1310,7 @@ class Sonos extends utils.Adapter {
 
                     if (_obj) {
                         const sId = (_obj.native.ip as string).replace(/[.\s]+/g, '_');
-                        this.aliveIds.push(`root.${sId}.alive`);
+                        this.aliveChannels.push(sId);
 
                         this.channels[sId] = {
                             uuid: '',
@@ -1493,7 +1498,7 @@ class Sonos extends utils.Adapter {
 
     // State of sonos device was changed
     private async takeSonosState(ip: string, sonosState: SonosDeviceState): Promise<void> {
-        await this.setState({ device: 'root', channel: ip, state: 'alive' }, { val: true, ack: true });
+        await this.setAlive(ip, true);
 
         const player = this.backend?.getDeviceByUuid(this.channels[ip].uuid);
 
@@ -2855,7 +2860,7 @@ class Sonos extends utils.Adapter {
 
             if (ip) {
                 this.channels[ip].uuid = data.uuid!;
-                await this.setState({ device: 'root', channel: ip, state: 'alive' }, { val: true, ack: true });
+                await this.setAlive(ip, true);
             }
             return;
         }
@@ -3552,6 +3557,26 @@ class Sonos extends utils.Adapter {
     }
 
     /**
+     * Write `alive` of a speaker and its inverse `unreach`
+     *
+     * `unreach` (role `indicator.maintenance.unreach`) is what the type-detector reads for a media player;
+     * `alive` (role `indicator.reachable`) stays for the scripts and views that use it.
+     *
+     * @param channel the IP address with underscores
+     * @param alive whether the speaker is reachable
+     * @param onlyChanged write the states only when their value changes
+     */
+    private async setAlive(channel: string, alive: boolean, onlyChanged = false): Promise<void> {
+        if (onlyChanged) {
+            await this.setStateChangedAsync(`root.${channel}.alive`, alive, true);
+            await this.setStateChangedAsync(`root.${channel}.unreach`, !alive, true);
+        } else {
+            await this.setStateAsync(`root.${channel}.alive`, alive, true);
+            await this.setStateAsync(`root.${channel}.unreach`, !alive, true);
+        }
+    }
+
+    /**
      * Update `alive` of every speaker from whether its control port 1400 accepts a connection (#252)
      *
      * `true` is set at the first successful check, `false` only after {@link ALIVE_MAX_FAILURES}
@@ -3575,11 +3600,11 @@ class Sonos extends utils.Adapter {
 
                     if (reachable) {
                         this.aliveFailures[channel] = 0;
-                        await this.setStateChangedAsync(`root.${channel}.alive`, true, true);
+                        await this.setAlive(channel, true, true);
                     } else {
                         this.aliveFailures[channel] = (this.aliveFailures[channel] || 0) + 1;
                         if (this.aliveFailures[channel] >= ALIVE_MAX_FAILURES) {
-                            await this.setStateChangedAsync(`root.${channel}.alive`, false, true);
+                            await this.setAlive(channel, false, true);
                         }
                     }
                 }),
