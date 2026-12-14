@@ -40,6 +40,8 @@ interface WaitPlayerStarted {
 
 interface StoredState extends SonosDeviceState {
     transportUriMetadata: string;
+    /** URI of the transport before TTS, e.g. "x-rincon-queue:..." or a directly set file URI */
+    transportUri: string;
     time: number;
     /** false if a file is playing, else true or the schema of the stream URI */
     radio: boolean | string;
@@ -174,10 +176,11 @@ export class TTS {
             if (storedState.radio) {
                 // if was radio playing
                 try {
-                    await this.player.setTransportUri(
-                        storedState.currentTrack.uri || '',
-                        storedState.transportUriMetadata,
-                    );
+                    // a file, that was set directly as transport (not via queue), is restored as transport too
+                    const uri = TTS.isQueueTransport(storedState.transportUri)
+                        ? storedState.currentTrack.uri || ''
+                        : storedState.transportUri;
+                    await this.player.setTransportUri(uri, storedState.transportUriMetadata);
                 } catch (error) {
                     this.adapter.log.error(`Cannot setAVTransport: ${error}`);
                 }
@@ -223,18 +226,43 @@ export class TTS {
     private storeState(): void {
         const storedState: StoredState = JSON.parse(JSON.stringify(this.player.state));
         storedState.transportUriMetadata = JSON.parse(JSON.stringify(this.player.transportUriMetadata));
+        storedState.transportUri = this.player.transportUri || '';
         storedState.time = Date.now();
-        storedState.radio = TTS.isRadio(storedState);
+        storedState.radio = TTS.isRadio(storedState, storedState.transportUri);
         this.storedState = storedState;
 
         this.adapter.log.debug(
             `[TTS / storeState] volume=${storedState.volume} currentTrack.uri=${
                 storedState.currentTrack && storedState.currentTrack.uri
-            } tts.playbackState=${storedState.playbackState}`,
+            } transportUri=${storedState.transportUri} tts.playbackState=${storedState.playbackState}`,
         );
     }
 
-    private static isRadio(state: SonosDeviceState): boolean | string {
+    /**
+     * Check if the transport is the queue of the player (or unknown).
+     * "x-rincon:" means, the player follows a coordinator - the behavior there stays as it was.
+     *
+     * @param transportUri URI of the transport
+     */
+    private static isQueueTransport(transportUri: string | undefined): boolean {
+        return !transportUri || transportUri.startsWith('x-rincon-queue:') || transportUri.startsWith('x-rincon:');
+    }
+
+    /**
+     * Decide how TTS must play: false - via queue, else via setTransportUri()
+     *
+     * @param state state of the player
+     * @param transportUri URI of the transport. A file, that is not played from the queue, needs setTransportUri() (#465)
+     */
+    private static isRadio(state: SonosDeviceState, transportUri?: string): boolean | string {
+        const radio = TTS.isFileOrRadio(state);
+        if (radio === false && !TTS.isQueueTransport(transportUri)) {
+            return (transportUri || '').split(':')[0];
+        }
+        return radio;
+    }
+
+    private static isFileOrRadio(state: SonosDeviceState): boolean | string {
         const extension =
             state.currentTrack && state.currentTrack.uri ? state.currentTrack.uri.split('.').pop() || '' : 'none';
 
