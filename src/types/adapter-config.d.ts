@@ -36,5 +36,10 @@ declare namespace ioBroker {
         webserverPort?: number;
         /** Configured sonos devices */
         devices: SonosDeviceConfig[];
+        /**
+         * SONOS household to attach to (#462). Empty: read from the configured devices.
+         * Only needed with several SONOS systems, e.g. S1 and S2, in the same network.
+         */
+        householdId?: string;
     }
 }

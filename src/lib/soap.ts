@@ -61,10 +61,17 @@ export function soapValue(xml: string, tag: string): string | undefined {
  * @param service the service
  * @param action name of the action
  * @param args the arguments as XML, in the order the service defines them
+ * @param timeout ms to wait for the answer
  * @returns the SOAP answer
  * @throws {SoapError} if the speaker refused the action, and an `Error` if it could not be reached
  */
-export function soapCall(baseUrl: string, service: UpnpService, action: string, args = ''): Promise<string> {
+export function soapCall(
+    baseUrl: string,
+    service: UpnpService,
+    action: string,
+    args = '',
+    timeout = 5000,
+): Promise<string> {
     const body = `<?xml version="1.0" encoding="utf-8"?>
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
   <s:Body>
@@ -111,7 +118,7 @@ export function soapCall(baseUrl: string, service: UpnpService, action: string, 
             },
         );
         req.on('error', reject);
-        req.setTimeout(5000, () => {
+        req.setTimeout(timeout, () => {
             req.destroy();
             reject(new Error(`${action} timed out`));
         });

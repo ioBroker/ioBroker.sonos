@@ -17,6 +17,8 @@
   "backend_help": "Qual biblioteca fala com os palestrantes. O novo está sendo testado – volte ao padrão se a reprodução, os grupos ou os anúncios apresentarem mau comportamento.",
   "in milliseconds": "em milissegundos",
   "listenerPort_help": "Os alto-falantes enviam os seus eventos para esta porta. Altere-a apenas se outro programa já a utilizar.",
+  "Household ID": "ID do household",
+  "householdId_help": "Deixar vazio = lido automaticamente dos dispositivos configurados. Só é necessário com vários sistemas Sonos (por ex. S1 e S2) na mesma rede.",
   "sonos-discovery (default)": "sonos-discovery (padrão)",
   "tooltip_elapsedInterval": "Com que frequência será atualizado o tempo decorrido para as faixas em ms. Não o faça muito pequeno para reduzir a carga no sistema.",
   "tooltip_fadeIn": "Diminuir o intervalo em ms para anúncios de fala. 0 - fade in está desativado.",

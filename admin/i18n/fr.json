@@ -17,6 +17,8 @@
   "backend_help": "Quelle bibliothèque parle aux locuteurs. Le nouveau est en cours de test - revenez à la valeur par défaut si la lecture, les groupes ou les annonces se comportent mal.",
   "in milliseconds": "en millisecondes",
   "listenerPort_help": "Les enceintes envoient leurs événements sur ce port. Ne le modifiez que si un autre programme l’utilise déjà.",
+  "Household ID": "ID du foyer (household)",
+  "householdId_help": "Laisser vide = lu automatiquement depuis les appareils configurés. Nécessaire uniquement avec plusieurs systèmes Sonos (p. ex. S1 et S2) sur le même réseau.",
   "sonos-discovery (default)": "sonos-discovery (par défaut)",
   "tooltip_elapsedInterval": "À quelle fréquence sera mis à jour le temps écoulé pour les pistes en ms. Ne le faites pas trop petit pour réduire la charge sur le système.",
   "tooltip_fadeIn": "Fade in interval en ms pour les annonces vocales. 0 - Le fondu entrant est désactivé.",

@@ -444,6 +444,17 @@ at a time.
 - Fade out (text2speech) - Interval in ms over which the volume is lowered at the end of an announcement. 0 disables the fade out. (Default 0)
 - Sonos library - which client library talks to the speakers, see below
 - Event port - only for `@svrooij/sonos`: the TCP port the speakers send their events to. Change it only if another program already uses it. (Default 6329)
+- Household ID - [optional] the SONOS system the instance attaches to, see below
+
+### Several SONOS systems in one network
+With two SONOS systems (households) in the same network, e.g. an S1 and an S2 system, both answer
+the discovery. The adapter therefore asks the configured speakers for their household on start and
+attaches only to the household of the first one that answers; the log tells which one
+(`Using SONOS household ... (from <ip>)`). The field `Household ID` in the settings overrides that,
+leave it empty to read it from the configured speakers.
+
+To control both systems, use one instance per household, each configured with the speakers of its
+own household.
 
 ### Speakers with a new IP address
 The channel of a speaker is named after the address it had when it was added (`root.192_168_1_50`).
@@ -490,6 +501,7 @@ adapter to get a working state back.
 * (@GermanBluefox) TTS: if the transport of the speaker is not the queue (e.g. a soundbar falling back to the direct URI of the last announcement), the announcement is set via the transport URI and the previous transport URI is restored afterwards (#465)
 * (@GermanBluefox) Fixed: `remove_from_group` did nothing without a log entry for some speakers (#464)
 * (@GermanBluefox) Radio favorites (e.g. x-rincon-mp3radio) are started directly with their metadata, so the station artwork is kept (#463)
+* (@GermanBluefox) With several SONOS systems (e.g. S1 and S2) in one network, the adapter attaches only to the household of the configured speakers instead of the first one that answers the discovery; an optional `Household ID` in the settings overrides it (#462)
 
 ### 4.9.0 (2026-12-05)
 * (@GermanBluefox) Added the state `unreach` (role `indicator.maintenance.unreach`), the inverse of `alive`: the type-detector reads `unreach` for every device type and has deprecated `indicator.reachable`, which it still reads only for media players. `alive` stays as it is

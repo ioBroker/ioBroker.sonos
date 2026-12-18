@@ -17,6 +17,8 @@
   "backend_help": "哪个图书馆与演讲者交谈。新功能正在测试中 - 如果播放、分组或公告出现问题，请切换回默认设置。",
   "in milliseconds": "以毫秒为单位",
   "listenerPort_help": "扬声器将其事件发送到此端口。仅当其他程序已占用该端口时才更改。",
+  "Household ID": "Household ID",
+  "householdId_help": "留空 = 自动从已配置的设备读取。仅当同一网络中有多个 Sonos 系统（例如 S1 和 S2）时才需要。",
   "sonos-discovery (default)": "sonos-discovery（默认）",
   "tooltip_elapsedInterval": "以毫秒为单位更新曲目经过时间的频率。",
   "tooltip_fadeIn": "语音通知的淡入间隔以毫秒为单位。 ",

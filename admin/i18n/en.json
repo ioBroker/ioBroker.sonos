@@ -17,6 +17,8 @@
   "backend_help": "Which library talks to the speakers. The new one is being tested - switch back to the default if playback, groups or announcements misbehave.",
   "in milliseconds": "in milliseconds",
   "listenerPort_help": "The speakers send their events to this port. Change it only if another program already uses it.",
+  "Household ID": "Household ID",
+  "householdId_help": "Leave empty = read automatically from the configured devices. Only needed with several Sonos systems (e.g. S1 and S2) in the same network.",
   "sonos-discovery (default)": "sonos-discovery (default)",
   "tooltip_elapsedInterval": "How often will be updated elapsed time for tracks in ms. Do not make it too small to reduce load on system.",
   "tooltip_fadeIn": "Fade in interval in ms for speech announcements. 0 - fade in is disabled.",

@@ -17,6 +17,8 @@
   "backend_help": "Która biblioteka rozmawia z prelegentami. Nowy jest w fazie testowania - przywróć domyślny, jeśli odtwarzanie, grupy lub ogłoszenia źle się zachowują.",
   "in milliseconds": "w milisekundach",
   "listenerPort_help": "Głośniki wysyłają swoje zdarzenia na ten port. Zmień go tylko wtedy, gdy używa go już inny program.",
+  "Household ID": "ID systemu (household)",
+  "householdId_help": "Pozostaw puste = odczyt automatyczny z wprowadzonych urządzeń. Potrzebne tylko przy kilku systemach Sonos (np. S1 i S2) w tej samej sieci.",
   "sonos-discovery (default)": "sonos-discovery (domyślnie)",
   "tooltip_elapsedInterval": "Jak często będzie aktualizowany upływający czas na utwory w ms. Nie należy go zmniejszać, aby zmniejszyć obciążenie systemu.",
   "tooltip_fadeIn": "Zanikanie w odstępach w ms dla komunikatów głosowych. 0 - zanikanie jest wyłączone.",
