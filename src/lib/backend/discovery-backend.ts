@@ -214,12 +214,21 @@ export class DiscoveryDevice implements SonosDevice {
     private readonly ipChannel: string | null;
 
     constructor(
-        private readonly player: SonosPlayer,
+        private player: SonosPlayer,
         private readonly backend: DiscoveryBackend,
     ) {
         this.uuid = player.uuid;
         this.ip = ipOf(player.baseUrl, false);
         this.ipChannel = ipOf(player.baseUrl, true);
+    }
+
+    /**
+     * The library replaced the player object of this speaker, e.g. after a reconnect (#464)
+     *
+     * @param player the current player object of the library
+     */
+    updatePlayer(player: SonosPlayer): void {
+        this.player = player;
     }
 
     get channel(): string | null {
@@ -481,6 +490,9 @@ export class DiscoveryBackend implements SonosBackend {
         if (!wrapper) {
             wrapper = new DiscoveryDevice(player, this);
             this.wrappers.set(player.uuid, wrapper);
+        } else if (wrapper.raw !== player) {
+            // keep the wrapper and its bookkeeping, but read from the current player object
+            wrapper.updatePlayer(player);
         }
         return wrapper;
     }

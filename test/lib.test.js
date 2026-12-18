@@ -1942,6 +1942,76 @@ describe('speakers that left their group (#121)', () => {
     });
 });
 
+describe('remove_from_group (#464)', () => {
+    const { removeFromGroup } = require('../build/lib/group-changes');
+
+    let calls;
+    let warnings;
+    beforeEach(() => {
+        calls = [];
+        warnings = [];
+    });
+
+    // A new object for every speaker, so that only the UUID can match
+    const speaker = (uuid, coordinator) => ({
+        uuid,
+        channel: uuid.toLowerCase(),
+        coordinator: { uuid: coordinator },
+        leaveGroup: async () => calls.push(`leave ${uuid}`),
+    });
+    const warn = text => warnings.push(text);
+
+    it('lets a member leave the group of its coordinator, compared by the UUID', async () => {
+        await removeFromGroup(speaker('B', 'A'), speaker('A', 'A'), warn);
+        expect(calls).to.deep.equal(['leave B']);
+        expect(warnings).to.deep.equal([]);
+    });
+
+    it('lets the coordinator leave if it is named as the leaving speaker', async () => {
+        await removeFromGroup(speaker('A', 'A'), speaker('B', 'A'), warn);
+        expect(calls).to.deep.equal(['leave B']);
+        expect(warnings).to.deep.equal([]);
+    });
+
+    it('warns and lets the speaker leave anyway if the speakers are not in one group', async () => {
+        await removeFromGroup(speaker('B', 'C'), speaker('A', 'A'), warn);
+        expect(calls).to.deep.equal(['leave B']);
+        expect(warnings).to.have.length(1);
+        expect(warnings[0]).to.include('b (B, coordinator C)').and.to.include('a (A, coordinator A)');
+    });
+});
+
+describe('sonos-discovery wrapper of a replaced player (#464)', () => {
+    const { DiscoveryBackend } = require('../build/lib/backend/discovery-backend');
+
+    // Without the constructor, which would start the discovery
+    const backend = () => {
+        const result = Object.create(DiscoveryBackend.prototype);
+        result.wrappers = new Map();
+        return result;
+    };
+    const player = coordinator => ({
+        uuid: 'RINCON_1',
+        baseUrl: 'http://192.168.1.50:1400',
+        coordinator: { uuid: coordinator },
+    });
+
+    it('keeps the wrapper and its bookkeeping, but reads from the new player object', () => {
+        const discovery = backend();
+        const first = player('RINCON_2');
+        const wrapper = discovery.wrap(first);
+        wrapper.volume = 42;
+
+        const second = player('RINCON_1');
+        const again = discovery.wrap(second);
+
+        expect(again).to.equal(wrapper);
+        expect(again.raw).to.equal(second);
+        expect(again.volume).to.equal(42);
+        expect(again.isGroupMember).to.equal(false);
+    });
+});
+
 describe('log of sonos-discovery in the adapter log (#177)', () => {
     const { libraryLogText, routeLibraryLog } = require('../build/lib/backend/discovery-backend');
     const libraryLogger = require('sonos-discovery/lib/helpers/logger');

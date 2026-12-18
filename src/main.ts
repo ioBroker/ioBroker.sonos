@@ -32,7 +32,7 @@ import { readBatteryStatus } from './lib/battery';
 import { getButtonLock, getLed, getSleepTimer, setButtonLock, setLed, setSleepTimer } from './lib/speaker-settings';
 import { COVER_MAX_SIZE, coverVersion, isImageData, pruneCoverCache, touchCoverFile } from './lib/cover-cache';
 import { ChannelRegistry } from './lib/channel-registry';
-import { speakersLeftGroup } from './lib/group-changes';
+import { removeFromGroup, speakersLeftGroup } from './lib/group-changes';
 import { pairDescription, type StereoPair } from './lib/stereo-pairs';
 import { readZoneGroupState, type ZoneTopology } from './lib/zone-topology';
 import {
@@ -1481,19 +1481,14 @@ class Sonos extends utils.Adapter {
         const coordinatorPlayer = typeof coordinator === 'string' ? this.getPlayerByName(coordinator) : coordinator;
         const leavingPlayer = this.getPlayerByName(leavingName);
 
-        if (!coordinatorPlayer || !leavingPlayer) {
+        if (!leavingPlayer) {
+            return Promise.reject(new Error(`Player "${leavingName}" not found`));
+        }
+        if (!coordinatorPlayer) {
             return Promise.reject(new Error(`Cannot remove "${leavingName}" from group: player not found`));
         }
 
-        if (leavingPlayer.coordinator === coordinatorPlayer) {
-            return leavingPlayer.leaveGroup();
-        }
-
-        if (coordinatorPlayer.coordinator === leavingPlayer) {
-            return coordinatorPlayer.leaveGroup();
-        }
-
-        return Promise.resolve();
+        return removeFromGroup(leavingPlayer, coordinatorPlayer, text => this.log.warn(text));
     }
 
     // State of sonos device was changed
