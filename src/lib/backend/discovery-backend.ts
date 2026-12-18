@@ -13,10 +13,13 @@ import libraryLogger from 'sonos-discovery/lib/helpers/logger';
 
 import {
     browseMedia,
+    findMediaEntry,
     hasHomeTheater,
     htAudioInLabel,
     isHtAudioSilent,
+    isRadioUri,
     parseHtAudioIn,
+    radioMetadata,
     soapGetPositionInfo,
     soapGetZoneInfo,
     streamContentFromDidl,
@@ -360,8 +363,19 @@ export class DiscoveryDevice implements SonosDevice {
         await this.player.setAVTransport(uri, metadata);
     }
 
+    /**
+     * The library puts a radio favorite with an `x-rincon-mp3radio:` URI into the queue and drops its
+     * metadata, so the station artwork is lost (#463). Radio favorites are set directly with their
+     * metadata, the way the SONOS app does it; everything else is left to the library.
+     */
     async playFavorite(title: string, autoplay = true): Promise<void> {
-        await this.player.replaceWithFavorite(title);
+        const favorites = await this.backend.getFavorites().catch((): SonosMediaEntry[] => []);
+        const favorite = findMediaEntry(favorites, title);
+        if (favorite?.uri && isRadioUri(favorite.uri)) {
+            await this.player.setAVTransport(favorite.uri, radioMetadata(favorite));
+        } else {
+            await this.player.replaceWithFavorite(title);
+        }
         if (autoplay) {
             await this.player.play();
         }

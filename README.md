@@ -489,6 +489,7 @@ adapter to get a working state back.
 ### **WORK IN PROGRESS**
 * (@GermanBluefox) TTS: if the transport of the speaker is not the queue (e.g. a soundbar falling back to the direct URI of the last announcement), the announcement is set via the transport URI and the previous transport URI is restored afterwards (#465)
 * (@GermanBluefox) Fixed: `remove_from_group` did nothing without a log entry for some speakers (#464)
+* (@GermanBluefox) Radio favorites (e.g. x-rincon-mp3radio) are started directly with their metadata, so the station artwork is kept (#463)
 
 ### 4.9.0 (2026-12-05)
 * (@GermanBluefox) Added the state `unreach` (role `indicator.maintenance.unreach`), the inverse of `alive`: the type-detector reads `unreach` for every device type and has deprecated `indicator.reachable`, which it still reads only for media players. `alive` stays as it is

@@ -7,7 +7,7 @@ import * as http from 'node:http';
 
 // These moved to the backend types: they describe the domain, not this transport.
 export type { MediaBrowseItem, MediaBrowseResult } from './backend/types';
-import type { MediaBrowseItem, MediaBrowseResult } from './backend/types';
+import type { MediaBrowseItem, MediaBrowseResult, SonosMediaEntry } from './backend/types';
 
 const BROWSE_LIMIT = 200;
 
@@ -45,7 +45,7 @@ function absoluteCover(cover: string, baseUrl: string): string {
     return `${baseUrl.replace(/\/$/, '')}${cover.startsWith('/') ? '' : '/'}${cover}`;
 }
 
-function parseDidl(didl: string, baseUrl: string): MediaBrowseItem[] {
+export function parseDidl(didl: string, baseUrl: string): MediaBrowseItem[] {
     const items: MediaBrowseItem[] = [];
 
     const push = (chunk: string, isContainer: boolean): void => {
@@ -574,6 +574,65 @@ export function isStreamUri(uri: string): boolean {
     return /^(x-sonosapi-stream:|x-sonosapi-radio:|x-sonosapi-hls(?:-static)?:|x-sonosprog-http:|x-rincon-mp3radio:|x-rincon-stream:|x-sonos-htastream:|pndrradio:|aac:)/i.test(
         uri,
     );
+}
+
+/** URIs of streams; the speakers often report these with a plain `object.item` class */
+export const RADIO_URI =
+    /^(x-sonosapi-stream:|x-sonosapi-radio:|x-rincon-mp3radio:|x-sonosapi-hls:|aac:|hls-radio:|x-sonosprog-http:|pndrradio:)/i;
+
+/** True for the URI of a radio station; the SONOS app starts these with SetAVTransportURI, not via the queue */
+export function isRadioUri(uri: string | undefined): boolean {
+    return RADIO_URI.test(String(uri || ''));
+}
+
+/**
+ * A favorite by its title or URI, case-insensitive - as `replaceWithFavorite` of `sonos-discovery` finds it.
+ *
+ * @param entries the favorites
+ * @param name title or URI of the favorite
+ */
+export function findMediaEntry(entries: SonosMediaEntry[], name: string): SonosMediaEntry | undefined {
+    const key = String(name || '').toLowerCase();
+    return (
+        entries.find(item => (item.title || '').toLowerCase() === key) ||
+        entries.find(item => (item.uri || '').toLowerCase() === key)
+    );
+}
+
+/**
+ * Transport metadata for a radio favorite (#463).
+ *
+ * This is the `r:resMD` of the favorite, which the SONOS app passes along as well; without it the speaker
+ * shows no station artwork. A cover the favorite has, but its `r:resMD` does not name, is added. Without any
+ * `r:resMD`, a minimal DIDL of a radio station is built from the title and the cover.
+ *
+ * @param entry the favorite
+ */
+export function radioMetadata(entry: SonosMediaEntry): string {
+    const art = entry.albumArtUri || '';
+    let didl = String(entry.metadata || '').trim();
+    if (didl.startsWith('&lt;')) {
+        didl = decodeXml(didl);
+    }
+
+    // a bare `desc` value, as `parseDidl` falls back to, is no DIDL
+    if (didl.includes('<')) {
+        if (art && !/<upnp:albumArtURI\b/i.test(didl) && /<\/item>/i.test(didl)) {
+            didl = didl.replace(/<\/item>/i, `<upnp:albumArtURI>${xmlEscape(art)}</upnp:albumArtURI></item>`);
+        }
+        return didl;
+    }
+
+    return [
+        '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" ',
+        'xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">',
+        '<item id="R:0/0/0" parentID="R:0/0" restricted="true">',
+        `<dc:title>${xmlEscape(entry.title || '')}</dc:title>`,
+        '<upnp:class>object.item.audioItem.audioBroadcast</upnp:class>',
+        art ? `<upnp:albumArtURI>${xmlEscape(art)}</upnp:albumArtURI>` : '',
+        '<desc id="cdudn" nameSpace="urn:schemas-rinconnetworks-com:metadata-1-0/">SA_RINCON65031_</desc>',
+        '</item></DIDL-Lite>',
+    ].join('');
 }
 
 /**

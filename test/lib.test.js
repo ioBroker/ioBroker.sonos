@@ -1511,7 +1511,7 @@ describe('favorite without autoplay (#173)', () => {
                     replaceWithPlaylist: async title => calls.push(`playlist ${title}`),
                     play: async () => calls.push('play'),
                 },
-                {},
+                { getFavorites: async () => [] },
             );
 
         it('plays a favorite or a playlist by default', async () => {
@@ -1573,6 +1573,108 @@ describe('favorite without autoplay (#173)', () => {
             expect(calls).to.include('uri x-sonosapi-stream:s1?sid=254');
             expect(calls).to.include('queue');
         });
+    });
+});
+
+describe('radio favorites keep their metadata (#463)', () => {
+    const { isRadioUri, radioMetadata } = require('../build/lib/content-directory');
+    const { DiscoveryDevice } = require('../build/lib/backend/discovery-backend');
+    const { SvrooijDevice } = require('../build/lib/backend/svrooij-backend');
+
+    const uri = 'x-rincon-mp3radio://stream.rpr1.de/mainz/aac-128/stream.rpr1.de/';
+    const resMD =
+        '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" ' +
+        'xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="F00092020" parentID="F00082064" restricted="true">' +
+        '<dc:title>RPR1. Mainz</dc:title><upnp:class>object.item.audioItem.audioBroadcast</upnp:class>' +
+        '<desc id="cdudn" nameSpace="urn:schemas-rinconnetworks-com:metadata-1-0/">SA_RINCON65031_</desc></item></DIDL-Lite>';
+    const favorite = { title: 'RPR1. Mainz', uri, albumArtUri: 'http://cdn.example/rpr1.png?a=1&b=2', metadata: resMD };
+
+    it('recognises the URIs of radio stations', () => {
+        [
+            uri,
+            'aac://http://example.com/stream',
+            'hls-radio://example.com/live.m3u8',
+            'x-sonosapi-stream:s1?sid=254',
+            'x-sonosapi-radio:abc?sid=236',
+            'x-sonosapi-hls:abc?sid=303',
+            'x-sonosprog-http:abc?sid=254',
+            'pndrradio:123',
+        ].forEach(item => expect(isRadioUri(item), item).to.be.true);
+        ['x-rincon-queue:RINCON_1#0', 'x-sonosapi-hls-static:abc', 'x-file-cifs://nas/a.mp3', '', undefined].forEach(
+            item => expect(isRadioUri(item), String(item)).to.be.false,
+        );
+    });
+
+    it('adds the cover of the favorite to its r:resMD', () => {
+        const didl = radioMetadata(favorite);
+        expect(didl).to.include('<dc:title>RPR1. Mainz</dc:title>');
+        expect(didl).to.include(
+            '<upnp:albumArtURI>http://cdn.example/rpr1.png?a=1&amp;b=2</upnp:albumArtURI></item></DIDL-Lite>',
+        );
+    });
+
+    it('keeps a cover the r:resMD already has and decodes an encoded r:resMD', () => {
+        const own = resMD.replace('</item>', '<upnp:albumArtURI>http://own/cover.png</upnp:albumArtURI></item>');
+        const encoded = own.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        expect(radioMetadata({ ...favorite, metadata: encoded })).to.equal(own);
+    });
+
+    it('builds a minimal DIDL without r:resMD and escapes it', () => {
+        const didl = radioMetadata({ title: 'Rock & <Roll>', uri, albumArtUri: 'http://a/b?c=1&d=2' });
+        expect(didl).to.include('<item id="R:0/0/0"');
+        expect(didl).to.include('<dc:title>Rock &amp; &lt;Roll&gt;</dc:title>');
+        expect(didl).to.include('<upnp:class>object.item.audioItem.audioBroadcast</upnp:class>');
+        expect(didl).to.include('<upnp:albumArtURI>http://a/b?c=1&amp;d=2</upnp:albumArtURI>');
+        expect(didl).to.include('SA_RINCON65031_');
+        expect(radioMetadata({ title: 'Plain', uri })).to.not.include('albumArtURI');
+    });
+
+    it('sonos-discovery: sets the transport instead of using the queue', async () => {
+        const calls = [];
+        const device = new DiscoveryDevice(
+            {
+                uuid: 'RINCON_1',
+                baseUrl: 'http://192.168.1.50:1400',
+                roomName: 'Kitchen',
+                setAVTransport: async (target, metadata) => calls.push({ target, metadata }),
+                replaceWithFavorite: async () => calls.push('favorite'),
+                clearQueue: async () => calls.push('clear'),
+                addURIToQueue: async () => calls.push('add'),
+                play: async () => calls.push('play'),
+            },
+            { getFavorites: async () => [favorite] },
+        );
+
+        await device.playFavorite('rpr1. mainz');
+        expect(calls).to.have.length(2);
+        expect(calls[0].target).to.equal(uri);
+        expect(calls[0].metadata).to.include('<upnp:albumArtURI>');
+        expect(calls[1]).to.equal('play');
+    });
+
+    it('@svrooij/sonos: sets the transport with the metadata instead of using the queue', async () => {
+        const calls = [];
+        const device = new SvrooijDevice(
+            {
+                Uuid: 'RINCON_1',
+                Host: '192.168.1.50',
+                Port: 1400,
+                Name: 'Kitchen',
+                Play: async () => calls.push('play'),
+                SwitchToQueue: async () => calls.push('queue'),
+                AVTransportService: {
+                    SetAVTransportURI: async input => calls.push(input),
+                    RemoveAllTracksFromQueue: async () => calls.push('clear'),
+                    AddURIToQueue: async () => calls.push('add'),
+                },
+            },
+            { getFavorites: async () => [favorite] },
+        );
+
+        await device.playFavorite('RPR1. Mainz', false);
+        expect(calls).to.have.length(1);
+        expect(calls[0].CurrentURI).to.equal(uri);
+        expect(calls[0].CurrentURIMetaData).to.include('<upnp:albumArtURI>');
     });
 });
 
