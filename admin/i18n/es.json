@@ -17,6 +17,8 @@
   "backend_help": "Qué biblioteca habla con los oradores. El nuevo está en prueba: vuelva al valor predeterminado si la reproducción, los grupos o los anuncios no funcionan correctamente.",
   "in milliseconds": "en milisegundos",
   "listenerPort_help": "Los altavoces envían sus eventos a este puerto. Cámbielo solo si otro programa ya lo utiliza.",
+  "Household ID": "ID de hogar (Household)",
+  "householdId_help": "Dejar vacío = se lee automáticamente de los dispositivos configurados. Solo es necesario con varios sistemas Sonos (p. ej. S1 y S2) en la misma red.",
   "sonos-discovery (default)": "sonos-discovery (predeterminado)",
   "tooltip_elapsedInterval": "Con qué frecuencia se actualizará el tiempo transcurrido para las pistas en ms. No lo haga demasiado pequeño para reducir la carga en el sistema.",
   "tooltip_fadeIn": "Fundido en intervalo en ms para anuncios de voz. 0 - fade in está deshabilitado.",

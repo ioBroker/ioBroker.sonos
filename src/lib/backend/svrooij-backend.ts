@@ -17,6 +17,7 @@ import BaseService from '@svrooij/sonos/lib/services/base-service';
 
 import { htAudioInLabel, isHtAudioSilent, mediaItem, streamContentFromDidl, tvAudioFormat } from '../content-directory';
 import { createAlarmClock } from '../alarm-clock';
+import { getHouseholdId } from '../household';
 import { SmapiHub } from '../smapi';
 
 import type { AlarmClockAccess, ChannelResolver, MusicServiceAccess, SonosBackend, SonosDevice } from './sonos-backend';
@@ -754,11 +755,16 @@ export class SvrooijBackend implements SonosBackend {
      */
     private get known(): SvrDevice[] {
         try {
-            return this.manager.Devices || [];
+            return (this.manager.Devices || []).filter(device => !this.foreign.has(device.Uuid));
         } catch {
             return [];
         }
     }
+
+    /** Household of each speaker, asked only once (#462) */
+    private readonly households = new Map<string, Promise<string | null>>();
+    /** UUIDs of the speakers of another household, which are ignored (#462) */
+    private readonly foreign = new Set<string>();
 
     /**
      * `SmapiHub` is this adapter's own SMAPI client and is shared with the other backend.
@@ -766,7 +772,16 @@ export class SvrooijBackend implements SonosBackend {
      * the speaker, which `@svrooij/sonos` documents that it cannot do.
      */
     constructor(
-        private readonly options: { localEndpoint?: string; listenerPort?: number; tokenFile: string; log: SmapiLog },
+        private readonly options: {
+            localEndpoint?: string;
+            listenerPort?: number;
+            tokenFile: string;
+            log: SmapiLog;
+            /** Attach only to the speakers of this household (#462) */
+            household?: string | null;
+            /** Read the household from this speaker instead of discovering it (#462) */
+            seedHost?: string;
+        },
     ) {
         guardLibrary(options.log);
         this.smapi = new SmapiHub(options.log, options.tokenFile);
@@ -795,9 +810,24 @@ export class SvrooijBackend implements SonosBackend {
                 `The event port ${port} is not used: another instance in this process listens on ${listener.GetStatus().port} already`,
             );
         }
-        await this.manager.InitializeWithDiscovery(10);
-        this.known.forEach(device => this.attach(device));
-        this.manager.OnNewDevice(device => this.attach(device));
+        // a configured speaker pins the household, the discovery takes whichever answers first (#462)
+        if (this.options.seedHost) {
+            await this.manager.InitializeFromDevice(this.options.seedHost);
+        } else {
+            await this.manager.InitializeWithDiscovery(10);
+        }
+        for (const device of this.known) {
+            if (await this.belongsToHousehold(device)) {
+                this.attach(device);
+            }
+        }
+        this.manager.OnNewDevice(device => {
+            void this.belongsToHousehold(device).then(belongs => {
+                if (belongs) {
+                    this.attach(device);
+                }
+            });
+        });
 
         const any = this.known[0];
         if (any) {
@@ -868,6 +898,32 @@ export class SvrooijBackend implements SonosBackend {
 
     private emit<E extends SonosBackendEvent>(event: E, data: SonosBackendEventMap[E]): void {
         this.listeners.get(event)?.forEach(listener => listener(data));
+    }
+
+    /**
+     * Whether a speaker belongs to the configured household. Speakers of another one are
+     * remembered and left out of the device list (#462).
+     */
+    private async belongsToHousehold(device: SvrDevice): Promise<boolean> {
+        const wanted = this.options.household;
+        if (!wanted) {
+            return true;
+        }
+        let household = this.households.get(device.Uuid);
+        if (!household) {
+            household = getHouseholdId(`http://${device.Host}:${device.Port}`);
+            this.households.set(device.Uuid, household);
+        }
+        const id = await household;
+        // a speaker that does not answer is not excluded for it
+        if (id && id !== wanted) {
+            if (!this.foreign.has(device.Uuid)) {
+                this.foreign.add(device.Uuid);
+                this.options.log.info(`Ignoring ${device.Host}: it belongs to the SONOS household ${id}`);
+            }
+            return false;
+        }
+        return true;
     }
 
     /** Subscribe to everything one device can tell us and translate it */

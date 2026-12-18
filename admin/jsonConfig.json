@@ -129,6 +129,17 @@
           "md": 6,
           "lg": 3,
           "xl": 3
+        },
+        "householdId": {
+          "newLine": true,
+          "type": "text",
+          "label": "Household ID",
+          "help": "householdId_help",
+          "xs": 12,
+          "sm": 12,
+          "md": 6,
+          "lg": 6,
+          "xl": 6
         }
       }
     },

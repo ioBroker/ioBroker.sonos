@@ -438,12 +438,19 @@ export class DiscoveryBackend implements SonosBackend {
     /** One wrapper per player, so that identity and the bookkeeping survive */
     private readonly wrappers = new Map<string, DiscoveryDevice>();
 
-    constructor(options: { cacheDir: string; port?: number; log: SmapiLog; tokenFile: string }) {
+    constructor(options: {
+        cacheDir: string;
+        port?: number;
+        log: SmapiLog;
+        tokenFile: string;
+        /** Attach only to this household, not to the first one that answers (#462) */
+        household?: string | null;
+    }) {
         guardLibrary();
         routeLibraryLog(options.log);
 
         this.discovery = new SonosDiscovery({
-            household: null,
+            household: options.household || null,
             log: options.log,
             cacheDir: options.cacheDir,
             port: options.port,

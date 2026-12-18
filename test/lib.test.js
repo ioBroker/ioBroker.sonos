@@ -1363,6 +1363,71 @@ describe('battery (#116, #211)', () => {
     });
 });
 
+describe('household (#462)', () => {
+    const http = require('node:http');
+    const { getHouseholdId, parseHouseholdId } = require('../build/lib/household');
+
+    const answer = id =>
+        '<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" ' +
+        's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>' +
+        '<u:GetHouseholdIDResponse xmlns:u="urn:schemas-upnp-org:service:DeviceProperties:1">' +
+        `<CurrentHouseholdID>${id}</CurrentHouseholdID>` +
+        '</u:GetHouseholdIDResponse></s:Body></s:Envelope>';
+
+    it('reads the household out of the answer', () => {
+        expect(parseHouseholdId(answer('Sonos_abcDEF123456789'))).to.equal('Sonos_abcDEF123456789');
+    });
+
+    it('is null for an answer without one', () => {
+        expect(parseHouseholdId(answer(''))).to.be.null;
+        expect(parseHouseholdId('')).to.be.null;
+    });
+
+    describe('from the speaker', () => {
+        let server;
+        let port;
+        let reply;
+        let soapAction;
+
+        before(async () => {
+            server = http.createServer((req, res) => {
+                soapAction = req.headers.soapaction;
+                if (req.url !== '/DeviceProperties/Control') {
+                    res.writeHead(404);
+                    res.end();
+                    return;
+                }
+                res.writeHead(reply.status);
+                res.end(reply.body);
+            });
+            await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+            port = server.address().port;
+        });
+
+        after(() => server.close());
+
+        it('asks DeviceProperties for it', async () => {
+            reply = { status: 200, body: answer('Sonos_S2') };
+            expect(await getHouseholdId(`http://127.0.0.1:${port}`)).to.equal('Sonos_S2');
+            expect(soapAction).to.equal('"urn:schemas-upnp-org:service:DeviceProperties:1#GetHouseholdID"');
+        });
+
+        it('is null if the speaker refuses', async () => {
+            reply = { status: 500, body: '<errorCode>401</errorCode>' };
+            expect(await getHouseholdId(`http://127.0.0.1:${port}`)).to.be.null;
+        });
+
+        it('is null while the speaker is away', async () => {
+            const closed = http.createServer();
+            await new Promise(resolve => closed.listen(0, '127.0.0.1', resolve));
+            const closedPort = closed.address().port;
+            await new Promise(resolve => closed.close(resolve));
+
+            expect(await getHouseholdId(`http://127.0.0.1:${closedPort}`)).to.be.null;
+        });
+    });
+});
+
 describe('status LED, button lock and sleep timer (#253, #66)', () => {
     const http = require('node:http');
     const {

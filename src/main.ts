@@ -29,6 +29,7 @@ import { TTS } from './lib/tts';
 import { UsedResources } from './lib/used-resources';
 import { isReachable } from './lib/reachability';
 import { readBatteryStatus } from './lib/battery';
+import { getHouseholdId } from './lib/household';
 import { getButtonLock, getLed, getSleepTimer, setButtonLock, setLed, setSleepTimer } from './lib/speaker-settings';
 import { COVER_MAX_SIZE, coverVersion, isImageData, pruneCoverCache, touchCoverFile } from './lib/cover-cache';
 import { ChannelRegistry } from './lib/channel-registry';
@@ -3245,6 +3246,38 @@ class Sonos extends utils.Adapter {
         await this.setState(`${playerDp}.queue_html`, { val: queue, ack: true });
     }
 
+    /**
+     * The household to attach to (#462). With an S1 and an S2 system in the same network the
+     * backends would otherwise take whichever answers the discovery first.
+     *
+     * @returns the household from the settings or from the first configured speaker that answers,
+     *      and that speaker. Both are empty without a setting and without configured speakers.
+     */
+    private async resolveHousehold(): Promise<{ household: string | null; seedHost?: string }> {
+        const configured = (this.config.householdId || '').trim() || null;
+
+        for (const device of this.config.devices || []) {
+            const ip = (device.ip || '').trim();
+            if (!ip || this.unloading) {
+                continue;
+            }
+            const id = await getHouseholdId(`http://${ip}:1400`);
+            if (id && (!configured || id === configured)) {
+                this.log.info(`Using SONOS household ${id} (from ${ip})`);
+                return { household: id, seedHost: ip };
+            }
+        }
+
+        if (configured) {
+            this.log.info(`Using SONOS household ${configured} (from the settings)`);
+        } else if ((this.config.devices || []).length) {
+            this.log.warn(
+                'Cannot read the SONOS household from the configured devices, attaching to the first one that answers',
+            );
+        }
+        return { household: configured };
+    }
+
     private async main(): Promise<void> {
         this.config.fadeIn = parseInt(String(this.config.fadeIn), 10) || 0;
         this.config.fadeOut = parseInt(String(this.config.fadeOut), 10) || 0;
@@ -3280,6 +3313,11 @@ class Sonos extends utils.Adapter {
         // must exist before the backend, which opens its event port right away
         this.usedResources = new UsedResources(this);
 
+        const { household, seedHost } = await this.resolveHousehold();
+        if (this.unloading) {
+            return;
+        }
+
         if (this.config.backend === 'svrooij') {
             this.log.info('Using the @svrooij/sonos backend (experimental)');
             const listenerPort = Number(this.config.listenerPort) || 6329;
@@ -3291,7 +3329,7 @@ class Sonos extends utils.Adapter {
             if (this.unloading) {
                 return;
             }
-            this.backend = new SvrooijBackend({ tokenFile, listenerPort, log: this.log });
+            this.backend = new SvrooijBackend({ tokenFile, listenerPort, log: this.log, household, seedHost });
         } else {
             await this.usedResources.check(3500, 'sonos-discovery will listen on the next free port');
             if (this.unloading) {
@@ -3302,6 +3340,7 @@ class Sonos extends utils.Adapter {
                 cacheDir: this.cacheDir,
                 port: this.config.webserverPort,
                 tokenFile,
+                household,
             });
         }
 
