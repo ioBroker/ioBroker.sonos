@@ -1724,6 +1724,97 @@ describe('TTS after a file that cannot be played (#176)', () => {
     });
 });
 
+describe('TTS when the transport is not the queue (#465)', () => {
+    const { TTS } = require('../build/lib/tts');
+
+    const settle = async () => {
+        for (let i = 0; i < 50; i++) {
+            await new Promise(resolve => setImmediate(resolve));
+        }
+    };
+
+    function fakeAdapter() {
+        return {
+            config: { fadeIn: 0, fadeOut: 0 },
+            log: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
+            setTimeout: () => ({}),
+            clearTimeout: () => {},
+            delay: async () => {},
+        };
+    }
+
+    function fakePlayer(transportUri, trackUri, playbackState) {
+        const calls = [];
+        const player = {
+            state: {
+                playbackState,
+                volume: 30,
+                mute: false,
+                currentTrack: { uri: trackUri },
+                trackNo: 3,
+                elapsedTime: 42,
+            },
+            volume: 30,
+            muted: false,
+            transportUri,
+            transportUriMetadata: 'meta',
+            setVolume: async volume => calls.push(`volume ${volume}`),
+            setMute: async mute => calls.push(`mute ${mute}`),
+            addToQueue: async uri => {
+                calls.push(`queue ${uri}`);
+                return 7;
+            },
+            seekTrack: async track => calls.push(`track ${track}`),
+            seekTime: async time => calls.push(`time ${time}`),
+            play: async () => calls.push('play'),
+            pause: async () => calls.push('pause'),
+            removeFromQueue: async track => calls.push(`remove ${track}`),
+            setTransportUri: async (uri, metadata) => calls.push(metadata ? `uri ${uri} ${metadata}` : `uri ${uri}`),
+        };
+        return { player, calls };
+    }
+
+    it('sets the announcement as transport URI and restores the stopped file without playing it', async () => {
+        const { player, calls } = fakePlayer('http://host/a.mp3', 'http://host/a.mp3', 'STOPPED');
+        const tts = new TTS(fakeAdapter(), player);
+
+        tts.add('http://host/b.mp3', 40);
+        await settle();
+        expect(calls).to.include('uri http://host/b.mp3');
+        expect(calls.filter(call => call.startsWith('queue'))).to.deep.equal([]);
+
+        tts.playStopped = Date.now() - 5000;
+        tts.playingEnded();
+        await settle();
+
+        const restored = calls.indexOf('uri http://host/a.mp3 meta');
+        expect(restored).to.be.greaterThan(-1);
+        expect(calls.slice(restored)).to.not.include('play');
+        expect(calls[calls.length - 1]).to.equal('volume 30');
+        tts.destroy();
+    });
+
+    it('keeps the queue when the transport is the queue', async () => {
+        const { player, calls } = fakePlayer('x-rincon-queue:RINCON_x#0', 'http://host/a.mp3', 'STOPPED');
+        const tts = new TTS(fakeAdapter(), player);
+
+        tts.add('http://host/b.mp3', 40);
+        await settle();
+        expect(calls).to.include('queue http://host/b.mp3');
+        expect(calls).to.include('track 7');
+        expect(calls.filter(call => call.startsWith('uri'))).to.deep.equal([]);
+
+        tts.playStopped = Date.now() - 5000;
+        tts.playingEnded();
+        await settle();
+
+        expect(calls).to.include('remove 7');
+        expect(calls).to.include('track 3');
+        expect(calls).to.include('time 42');
+        tts.destroy();
+    });
+});
+
 describe('commands of the shared catalog', () => {
     const {
         favoriteType,

@@ -39,6 +39,8 @@ interface WaitPlayerStarted {
 }
 
 interface StoredState extends SonosDeviceState {
+    /** URI of the transport before TTS: the queue (x-rincon-queue:...), a stream or a directly set file */
+    transportUri: string;
     transportUriMetadata: string;
     time: number;
     /** false if a file is playing, else true or the schema of the stream URI */
@@ -173,13 +175,15 @@ export class TTS {
 
             if (storedState.radio) {
                 // if was radio playing
+                // or a file set directly as transport (not the queue). Only set it back: play() follows
+                // only if it was playing, so a stopped (maybe already deleted) file does not play again
                 try {
                     await this.player.setTransportUri(
-                        storedState.currentTrack.uri || '',
+                        storedState.transportUri || storedState.currentTrack?.uri || '',
                         storedState.transportUriMetadata,
                     );
                 } catch (error) {
-                    this.adapter.log.error(`Cannot setAVTransport: ${error}`);
+                    this.adapter.log.warn(`Cannot setAVTransport: ${error}`);
                 }
             } else {
                 // if not radio
@@ -222,9 +226,10 @@ export class TTS {
 
     private storeState(): void {
         const storedState: StoredState = JSON.parse(JSON.stringify(this.player.state));
+        storedState.transportUri = this.player.transportUri || '';
         storedState.transportUriMetadata = JSON.parse(JSON.stringify(this.player.transportUriMetadata));
         storedState.time = Date.now();
-        storedState.radio = TTS.isRadio(storedState);
+        storedState.radio = TTS.isRadio(storedState, storedState.transportUri);
         this.storedState = storedState;
 
         this.adapter.log.debug(
@@ -234,7 +239,18 @@ export class TTS {
         );
     }
 
-    private static isRadio(state: SonosDeviceState): boolean | string {
+    /**
+     * Decide if the announcement must be set as transport URI (true or the schema of the URI) or added to the queue (false).
+     * The queue can only be used, if the transport is the queue: seekTrack/play do not switch to it (#465).
+     *
+     * @param state state of the player before TTS
+     * @param transportUri current transport URI of the player, empty if unknown
+     */
+    private static isRadio(state: SonosDeviceState, transportUri?: string): boolean | string {
+        if (transportUri && !transportUri.startsWith('x-rincon-queue:')) {
+            return transportUri.split(':')[0] || true;
+        }
+
         const extension =
             state.currentTrack && state.currentTrack.uri ? state.currentTrack.uri.split('.').pop() || '' : 'none';
 
