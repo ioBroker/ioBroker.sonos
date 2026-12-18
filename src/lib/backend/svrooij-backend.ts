@@ -15,7 +15,19 @@ import type { BrowseResponse, Track } from '@svrooij/sonos/lib/models';
 import type { AVTransportServiceEvent, RenderingControlServiceEvent } from '@svrooij/sonos/lib/services';
 import BaseService from '@svrooij/sonos/lib/services/base-service';
 
-import { htAudioInLabel, isHtAudioSilent, mediaItem, streamContentFromDidl, tvAudioFormat } from '../content-directory';
+import {
+    decodeXml,
+    findMediaEntry,
+    htAudioInLabel,
+    isHtAudioSilent,
+    isRadioUri,
+    mediaItem,
+    parseDidl,
+    RADIO_URI,
+    radioMetadata,
+    streamContentFromDidl,
+    tvAudioFormat,
+} from '../content-directory';
 import { createAlarmClock } from '../alarm-clock';
 import { SmapiHub } from '../smapi';
 
@@ -162,10 +174,6 @@ export function toPlayMode(shuffle: boolean, repeat: string): PlayMode {
 function transportState(state: string | undefined): string {
     return String(state || 'STOPPED').toUpperCase();
 }
-
-/** URIs of streams; the speakers often report these with a plain `object.item` class */
-const RADIO_URI =
-    /^(x-sonosapi-stream:|x-sonosapi-radio:|x-rincon-mp3radio:|x-sonosapi-hls:|aac:|hls-radio:|x-sonosprog-http:)/i;
 
 /** The library keeps `r:streamContent` on the parsed track when the DIDL carries it */
 type StreamTrack = Track & { StreamContent?: string };
@@ -583,8 +591,12 @@ export class SvrooijDevice implements SonosDevice {
         }
 
         const uri = entry.uri;
-        // containers and streams are set directly, single tracks go through the queue
-        if (/^(x-rincon-cpcontainer:|x-sonosapi-|x-rincon-mp3radio:|x-sonosprog-http:|pndrradio:|aac:)/i.test(uri)) {
+        this.backend.log?.debug(`${this.roomName}: play ${what}: ${uri}, metadata: ${entry.metadata ? 'yes' : 'no'}`);
+        // radio is set directly with the metadata of the favorite, which carries the station artwork (#463)
+        if (isRadioUri(uri)) {
+            await this.setTransportUri(uri, radioMetadata(entry));
+        } else if (/^(x-rincon-cpcontainer:|x-sonosapi-)/i.test(uri)) {
+            // containers are set directly, single tracks go through the queue
             await this.setTransportUri(uri, entry.metadata);
         } else {
             await this.clearQueue();
@@ -599,7 +611,7 @@ export class SvrooijDevice implements SonosDevice {
     async playFavorite(title: string, autoplay = true): Promise<void> {
         const favorites = await this.backend.getFavorites();
         await this.playEntry(
-            favorites.find(item => item.title === title),
+            findMediaEntry(favorites, title),
             `favorite "${title}"`,
             autoplay,
         );
@@ -829,6 +841,11 @@ export class SvrooijBackend implements SonosBackend {
         return this.options.localEndpoint || this.endpoint;
     }
 
+    /** The log of the adapter, for the devices */
+    get log(): SmapiLog | undefined {
+        return this.options.log;
+    }
+
     /**
      * Address the speakers can reach this host at.
      *
@@ -947,7 +964,33 @@ export class SvrooijBackend implements SonosBackend {
         if (!device) {
             return [];
         }
-        return toEntries(await device.GetFavorites());
+        const favorites = toEntries(await device.GetFavorites());
+
+        // The parsed tracks of the library have no `r:resMD`, so it is read out of the raw DIDL (#463)
+        try {
+            const raw = await device.ContentDirectoryService.Browse({
+                ObjectID: 'FV:2',
+                BrowseFlag: 'BrowseDirectChildren',
+                Filter: '*',
+                StartingIndex: 0,
+                RequestedCount: 0,
+                SortCriteria: '',
+            });
+            const didl = typeof raw?.Result === 'string' ? raw.Result.trim() : '';
+            const items = parseDidl(didl.startsWith('&lt;') ? decodeXml(didl) : didl, '');
+            favorites.forEach(favorite => {
+                const item =
+                    items.find(entry => favorite.uri && entry.uri === favorite.uri) ||
+                    items.find(entry => entry.title === favorite.title);
+                if (item?.metadata?.includes('<')) {
+                    favorite.metadata = item.metadata;
+                }
+            });
+        } catch (e) {
+            this.options.log.debug(`Cannot read the metadata of the favorites: ${e?.message || e}`);
+        }
+
+        return favorites;
     }
 
     async getPlaylists(): Promise<SonosMediaEntry[]> {
