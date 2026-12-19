@@ -30,6 +30,7 @@ import { UsedResources } from './lib/used-resources';
 import { isReachable } from './lib/reachability';
 import { readBatteryStatus } from './lib/battery';
 import { getHouseholdId } from './lib/household';
+import { isSpeakerNotAnswering, RepeatFilter } from './lib/uncaught';
 import { getButtonLock, getLed, getSleepTimer, setButtonLock, setLed, setSleepTimer } from './lib/speaker-settings';
 import { COVER_MAX_SIZE, coverVersion, isImageData, pruneCoverCache, touchCoverFile } from './lib/cover-cache';
 import { ChannelRegistry } from './lib/channel-registry';
@@ -305,25 +306,24 @@ class Sonos extends utils.Adapter {
     private topologyRefreshQueued = false;
     /** Speakers at the address of a channel that still belongs to another speaker, reported once (#140) */
     private readonly reportedConflicts = new Set<string>();
+    /** Uncaught errors of speakers that did not answer, reported once an hour each (#432) */
+    private readonly uncaughtRepeats = new RepeatFilter();
 
     public constructor(options: Partial<utils.AdapterOptions> = {}) {
         super({
             ...options,
             name: 'sonos',
-            error: (err: any): boolean => {
-                // Identify unhandled errors originating from callbacks in scripts
-                // These are not caught by wrapping the execution code in try-catch
-                if (err) {
-                    const errStr = err.toString();
-                    if (
-                        errStr.includes('EHOSTUNREACH') ||
-                        errStr.includes('ECONNRESET') ||
-                        errStr.includes('EAI_AGAIN')
-                    ) {
-                        return true;
-                    }
+            // A speaker that did not answer, where sonos-discovery has no .catch(), must not stop the adapter (#432)
+            error: (err: unknown): boolean => {
+                if (!isSpeakerNotAnswering(err)) {
+                    return false;
                 }
-                return false;
+                const message = err instanceof Error ? err.message : String(err);
+                if (this.uncaughtRepeats.report(message)) {
+                    this.log?.warn(`A SONOS speaker did not answer, the adapter goes on: ${message}`);
+                }
+                this.log?.debug(`Not answered: ${(err as Error)?.stack || message}`);
+                return true;
             },
         });
 

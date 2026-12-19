@@ -2212,6 +2212,84 @@ describe('log of sonos-discovery in the adapter log (#177)', () => {
     });
 });
 
+describe('uncaught errors of speakers that do not answer (#432)', () => {
+    const http = require('node:http');
+    const net = require('node:net');
+    const soap = require('sonos-discovery/lib/helpers/soap');
+    const { isSpeakerNotAnswering, RepeatFilter } = require('../build/lib/uncaught');
+
+    /** Call the speaker as SonosSystem.js does after a topology change, and return what it rejects with */
+    const listServices = url =>
+        soap.invoke(`${url}/MusicServices/Control`, soap.TYPE.ListAvailableServices).then(
+            () => null,
+            e => e,
+        );
+
+    it('goes on when the speaker answers with an error status', async () => {
+        const server = http.createServer((req, res) => {
+            res.writeHead(500);
+            res.end();
+        });
+        await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+        try {
+            const error = await listServices(`http://127.0.0.1:${server.address().port}`);
+            expect(error.name).to.equal('RequestFailedError');
+            expect(isSpeakerNotAnswering(error)).to.be.true;
+        } finally {
+            server.close();
+        }
+    });
+
+    it('goes on when the speaker refuses the connection', async () => {
+        // a port that was free a moment ago
+        const probe = net.createServer();
+        await new Promise(resolve => probe.listen(0, '127.0.0.1', resolve));
+        const port = probe.address().port;
+        await new Promise(resolve => probe.close(resolve));
+
+        const error = await listServices(`http://127.0.0.1:${port}`);
+        expect(error.code).to.equal('ECONNREFUSED');
+        expect(isSpeakerNotAnswering(error)).to.be.true;
+    });
+
+    it('goes on when the library times out (the case of #432)', () => {
+        // the error as the log of #432 shows it
+        const error = new Error('http request timed out');
+        error.name = 'RequestError';
+        error.stack = [
+            'Error: http request timed out',
+            '    at Object.invoke (/opt/iobroker/node_modules/sonos-discovery/lib/helpers/soap.js:99:10)',
+            '    at NotificationListener.topologyChange (/opt/iobroker/node_modules/sonos-discovery/lib/SonosSystem.js:109:10)',
+        ].join('\n');
+        expect(isSpeakerNotAnswering(error)).to.be.true;
+        expect(isSpeakerNotAnswering(new Error('connect EHOSTUNREACH 192.168.1.50:1400'))).to.be.true;
+        expect(isSpeakerNotAnswering('read ECONNRESET')).to.be.true;
+    });
+
+    it('still stops on every other error', () => {
+        const bug = new TypeError("Cannot read properties of undefined (reading 'uuid')");
+        expect(isSpeakerNotAnswering(bug)).to.be.false;
+        // a RequestError that does not come from sonos-discovery
+        const foreign = new Error('http request timed out');
+        foreign.name = 'RequestError';
+        expect(isSpeakerNotAnswering(foreign)).to.be.false;
+        expect(isSpeakerNotAnswering(undefined)).to.be.false;
+        expect(isSpeakerNotAnswering(null)).to.be.false;
+        expect(isSpeakerNotAnswering({})).to.be.false;
+    });
+
+    it('reports the same message once an hour', () => {
+        const filter = new RepeatFilter(1000, 2);
+        expect(filter.report('a', 0)).to.be.true;
+        expect(filter.report('a', 999)).to.be.false;
+        expect(filter.report('b', 999)).to.be.true;
+        expect(filter.report('a', 1000)).to.be.true;
+        // only the last two messages are remembered: "b" is forgotten after "c"
+        expect(filter.report('c', 1001)).to.be.true;
+        expect(filter.report('b', 1002)).to.be.true;
+    });
+});
+
 describe('channel of a speaker under a new address (#140)', () => {
     const { ChannelRegistry } = require('../build/lib/channel-registry');
 

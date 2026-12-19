@@ -497,6 +497,9 @@ adapter to get a working state back.
 	### **WORK IN PROGRESS**
 -->
 ## Changelog
+### **WORK IN PROGRESS**
+* (@GermanBluefox) The adapter no longer stops (UNCAUGHT_EXCEPTION) when a speaker does not answer a request of sonos-discovery in time or answers with an error; it logs a warning instead (#432)
+
 ### 4.9.1 (2026-12-19)
 * (@GermanBluefox) TTS: if the transport of the speaker is not the queue (e.g. a soundbar falling back to the direct URI of the last announcement), the announcement is set via the transport URI and the previous transport URI is restored afterwards (#465)
 * (@GermanBluefox) Fixed: `remove_from_group` did nothing without a log entry for some speakers (#464)
