@@ -502,6 +502,7 @@ adapter to get a working state back.
 * (@GermanBluefox) Fixed: `remove_from_group` did nothing without a log entry for some speakers (#464)
 * (@GermanBluefox) Radio favorites (e.g. x-rincon-mp3radio) are started directly with their metadata, so the station artwork is kept (#463)
 * (@GermanBluefox) With several SONOS systems (e.g. S1 and S2) in one network, the adapter attaches only to the household of the configured speakers instead of the first one that answers the discovery; an optional `Household ID` in the settings overrides it (#462)
+* (@GermanBluefox) `speech.playSound` with a file from the ioBroker file storage that is empty or missing answers `NOT_FOUND` instead of failing; updated `@iobroker/types` to 8.0.0
 
 ### 4.9.0 (2026-12-05)
 * (@GermanBluefox) Added the state `unreach` (role `indicator.maintenance.unreach`), the inverse of `alive`: the type-detector reads `unreach` for every device type and has deprecated `indicator.reachable`, which it still reads only for media players. `alive` stays as it is

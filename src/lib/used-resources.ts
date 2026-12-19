@@ -18,7 +18,7 @@ interface TcpPortData {
     family?: 4 | 6;
 }
 
-/** The js-controller 8 calls, which the installed `@iobroker/types` does not know yet */
+/** The js-controller 8 calls; optional, because older js-controllers do not have them */
 interface UsedResourcesApi {
     registerUsedResource?(type: 'tcpPort', data: TcpPortData): Promise<void>;
     checkUsedResource?(type: 'tcpPort', data?: Partial<TcpPortData>): Promise<{ instance: string }[]>;
@@ -58,7 +58,7 @@ export class UsedResources {
     };
 
     constructor(private readonly adapter: ioBroker.Adapter) {
-        this.api = adapter as unknown as UsedResourcesApi;
+        this.api = adapter;
         if (this.supported) {
             this.channel.subscribe(this.subscribers);
         } else {

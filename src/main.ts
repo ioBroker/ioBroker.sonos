@@ -988,6 +988,12 @@ class Sonos extends utils.Adapter {
                 ({ data, ext } = source);
             } else if ('storage' in source) {
                 const file = await this.readFileAsync(source.storage.adapter, source.storage.path);
+                if (file.file === null || file.file === undefined) {
+                    return {
+                        error: `File ${source.storage.adapter}/${source.storage.path} is empty or not found`,
+                        reason: 'NOT_FOUND',
+                    };
+                }
                 data = Buffer.isBuffer(file.file) ? file.file : Buffer.from(file.file, 'binary');
                 ext = path.extname(source.storage.path).slice(1) || 'mp3';
             } else {
