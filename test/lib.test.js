@@ -920,6 +920,139 @@ describe('elapsed time', () => {
     });
 });
 
+describe('elapsed timer (#497)', () => {
+    const ip = '192_168_1_50';
+    const corePath = require.resolve('@iobroker/adapter-core');
+    const mainPath = require.resolve('../build/main');
+    let originalCore;
+    let createAdapter;
+    let adapter;
+    let player;
+    let timers;
+    let states;
+
+    // adapter-core needs an installed js-controller, so the adapter gets a minimal base class instead
+    class Adapter {
+        constructor() {
+            this.namespace = 'sonos.0';
+            this.config = { elapsedInterval: 5000 };
+            this.log = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
+        }
+        on() {}
+        async setState(id, state) {
+            states[id.state] = state.val;
+        }
+        async setStateAsync() {}
+        async getStateAsync() {
+            return null;
+        }
+        setInterval(callback) {
+            const timer = { callback };
+            timers.add(timer);
+            return timer;
+        }
+        clearInterval(timer) {
+            timers.delete(timer);
+        }
+    }
+
+    const state = (playbackState, duration, uri = 'x-sonos-spotify:track') => ({
+        currentTrack: { uri, title: 'Title', artist: 'Artist', album: 'Album', duration, type: 'track' },
+        playbackState,
+        elapsedTime: 0,
+        elapsedTimeFormatted: '00:00',
+        trackNo: 1,
+        volume: 10,
+        mute: false,
+    });
+
+    before(() => {
+        originalCore = require.cache[corePath];
+        require.cache[corePath] = { id: corePath, filename: corePath, loaded: true, exports: { Adapter } };
+        delete require.cache[mainPath];
+        createAdapter = require(mainPath);
+    });
+
+    after(() => {
+        delete require.cache[mainPath];
+        if (originalCore) {
+            require.cache[corePath] = originalCore;
+        } else {
+            delete require.cache[corePath];
+        }
+    });
+
+    beforeEach(() => {
+        timers = new Set();
+        states = {};
+        player = {
+            uuid: UUID,
+            channel: ip,
+            transportUri: '',
+            transportUriMetadata: '',
+            isGroupMember: false,
+            groupMembers: [{ channel: ip }],
+        };
+        adapter = createAdapter({});
+        adapter.backend = { getDeviceByUuid: () => player, music: { learnSerial: () => {} } };
+        adapter.channels = { [ip]: { uuid: UUID, player, duration: 0, elapsed: 0, obj: null } };
+        adapter.updateCover = async () => {};
+    });
+
+    it('starts with the first event of a track, although the cached duration is still 0', async () => {
+        await adapter.takeSonosState(ip, state('PLAYING', 180));
+        expect(timers.size).to.equal(1);
+
+        [...timers][0].callback();
+        expect(states.current_elapsed).to.equal(5);
+    });
+
+    it('runs only once per channel', async () => {
+        await adapter.takeSonosState(ip, state('PLAYING', 180));
+        await adapter.takeSonosState(ip, state('PLAYING', 200));
+        expect(timers.size).to.equal(1);
+    });
+
+    it('stops on pause and stop', async () => {
+        for (const playbackState of ['PAUSED_PLAYBACK', 'STOPPED']) {
+            await adapter.takeSonosState(ip, state('PLAYING', 180));
+            expect(timers.size, playbackState).to.equal(1);
+            await adapter.takeSonosState(ip, state(playbackState, 180));
+            expect(timers.size, playbackState).to.equal(0);
+        }
+    });
+
+    it('stops when a stream without a duration follows', async () => {
+        await adapter.takeSonosState(ip, state('PLAYING', 180));
+        await adapter.takeSonosState(ip, state('PLAYING', 0, 'x-rincon-mp3radio://stream'));
+        expect(timers.size).to.equal(0);
+    });
+
+    it('does not start for the slave of a group', async () => {
+        player.isGroupMember = true;
+        await adapter.takeSonosState(ip, state('PLAYING', 180));
+        expect(timers.size).to.equal(0);
+    });
+
+    it('stays stopped when the pause arrives while the cover is still loading', async () => {
+        let coverLoaded;
+        const coverRequested = new Promise(resolve => {
+            adapter.updateCover = () => {
+                resolve();
+                return new Promise(done => (coverLoaded = done));
+            };
+        });
+        const playing = adapter.takeSonosState(ip, state('PLAYING', 180));
+        await coverRequested;
+
+        adapter.updateCover = async () => {};
+        await adapter.takeSonosState(ip, state('PAUSED_PLAYBACK', 180));
+        coverLoaded();
+        await playing;
+        expect(timers.size).to.equal(0);
+    });
+});
+
 describe('alarms (#65, #325)', () => {
     const http = require('node:http');
     const {
