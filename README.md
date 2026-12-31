@@ -497,6 +497,9 @@ adapter to get a working state back.
 	### **WORK IN PROGRESS**
 -->
 ## Changelog
+### **WORK IN PROGRESS**
+* (GermanBluefox) Fixed: `current_elapsed` and `current_elapsed_s` stayed at 0 after a favorite was started via `favorites_set` (#497)
+
 ### 4.9.2 (2026-12-19)
 * (@GermanBluefox) The adapter no longer stops (UNCAUGHT_EXCEPTION) when a speaker does not answer a request of sonos-discovery in time or answers with an error; it logs a warning instead (#432)
 

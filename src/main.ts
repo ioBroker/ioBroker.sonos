@@ -1516,6 +1516,11 @@ class Sonos extends utils.Adapter {
 
         const stableState = !ps.transitioning;
 
+        // Before the elapsed timer below, which depends on the duration of the current track (#497).
+        // The timer must not wait for the cover: a pause could be processed meanwhile.
+        this.channels[ip].elapsed = sonosState.elapsedTime;
+        this.channels[ip].duration = sonosState.currentTrack.duration;
+
         // If some stable state
         if (stableState) {
             await this.setState({ device: 'root', channel: ip, state: 'state_simple' }, { val: ps.playing, ack: true });
@@ -1614,9 +1619,6 @@ class Sonos extends utils.Adapter {
             }
             this.lastCover[ip] = coverKey || null;
         }
-
-        this.channels[ip].elapsed = sonosState.elapsedTime;
-        this.channels[ip].duration = sonosState.currentTrack.duration;
 
         // only if duration !== 0, see above
         if (this.channels[ip].duration > 0) {
